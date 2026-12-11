@@ -1,6 +1,7 @@
 //! Settings › Providers (`settings/providers/providers.tsx`): the providers the server runs, each
 //! with how it connects (API key, account, environment, config) and its accounts or Disconnect,
-//! then the popular providers to connect and Show more providers, which opens the connect list.
+//! then the popular providers to connect, Custom provider, and Show more providers, which opens the
+//! connect list.
 
 use opencode_i18n::t;
 use opencode_kit::integration::Integration;
@@ -298,7 +299,11 @@ pub fn view<H: SettingsHost + PopupHost + 'static>(s: &H, p: &Pal) -> El {
                     p,
                     "popular-providers-section",
                     Some(t!("settings.providers.section.popular")),
-                    catalog(p, "popular-providers", popular.iter().map(|(_, id, name)| popular_row::<H>(p, id, name)).collect()),
+                    catalog(
+                        p,
+                        "popular-providers",
+                        popular.iter().map(|(_, id, name)| popular_row::<H>(p, id, name)).chain([custom_provider_row::<H>(p)]).collect(),
+                    ),
                 ))
                 .child(more),
         );
@@ -540,6 +545,29 @@ fn popular_row<H: SettingsHost + 'static>(p: &Pal, id: &str, name: &str) -> El {
                 .on_press(move |s: &mut H, tx: &mut Tx| open_connect_from_settings(s, Some(&open), tx))
                 .build(&kit(p))
                 .key(format!("settings-connect-{id}")),
+        )
+}
+
+/// The Popular list's last row, Custom provider, which opens the dialog that adds a provider at any
+/// endpoint. Official Desktop had this row until it dropped its custom provider dialog
+/// (`settings-providers.tsx` `custom-provider-section`, before opencode#35518).
+fn custom_provider_row<H: SettingsHost + 'static>(p: &Pal) -> El {
+    let title = row().gap(8.0).center_y().child(text(t!("rune.settings.customProvider.title")).font(NAME).color(p.text)).child(badge(p, t!("settings.providers.tag.custom")));
+    let copy = col().grow(1.0).shrink().min_w(0.0).gap(6.0).child(title).child(text(t!("rune.settings.customProvider.description")).font(BODY).color(p.muted).wrap());
+    row()
+        .key("settings-custom-provider")
+        .w_full()
+        .py(16.0)
+        .gap(16.0)
+        .center_y()
+        // `ProviderIcon id="synthetic"`, which `provider_mark` draws as the custom provider mark.
+        .child(row().grow(1.0).shrink().min_w(0.0).gap(8.0).child(widgets::provider_mark("synthetic", p.icon)).child(copy))
+        .child(
+            button(t!("common.connect"), ButtonVariant::Neutral)
+                .icon(&ic::PLUS)
+                .on_press(|s: &mut H, tx: &mut Tx| super::custom_provider::open_add(s, tx))
+                .build(&kit(p))
+                .key("settings-custom-provider-connect"),
         )
 }
 

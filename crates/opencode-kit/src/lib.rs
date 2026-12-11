@@ -21,6 +21,7 @@ pub mod persistent_pty;
 pub mod plain_error;
 pub mod project;
 pub mod prompt;
+pub mod provider_api;
 pub mod pty;
 pub mod quote;
 pub mod servers;

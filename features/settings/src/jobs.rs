@@ -12,6 +12,7 @@ use rune::Tx;
 use serde_json::{Value, json};
 
 use crate::host::SettingsHost;
+use crate::pages::custom_provider;
 use crate::pages::extensions;
 use crate::pages::plugin_update;
 use crate::pages::project::Field as ProjectField;
@@ -148,6 +149,7 @@ pub enum SettingsRequest {
         active: Option<String>,
         linked: bool,
     },
+    CustomProvider(custom_provider::Request),
 }
 
 /// Outcome of `POST /api/plugin/check`.
@@ -277,9 +279,10 @@ pub enum SettingsReply {
         target: Target,
         result: Result<(), Skip>,
     },
+    CustomProvider(custom_provider::Reply),
 }
 
-fn format_wire_error(err: &WireError) -> String {
+pub(crate) fn format_wire_error(err: &WireError) -> String {
     match &err.kind {
         WireKind::Status { message: Some(m), .. } if !m.is_empty() => m.clone(),
         _ => err.to_string(),
@@ -500,6 +503,7 @@ pub fn execute_request(srv: &Server, request: SettingsRequest) -> SettingsReply 
             };
             SettingsReply::WorktreeDeleted { attempt, target, result }
         }
+        SettingsRequest::CustomProvider(request) => SettingsReply::CustomProvider(custom_provider::execute(srv, request)),
     }
 }
 
@@ -671,6 +675,7 @@ pub fn apply_reply(host: &mut dyn SettingsHost, reply: SettingsReply, tx: &mut T
         SettingsReply::SecretsLoaded { server, result } => secrets::apply_loaded(host, server, result, tx),
         SettingsReply::SecretSaved { server, rotate, name, result } => secrets::apply_saved(host, server, rotate, name, result, tx),
         SettingsReply::SecretRemoved { server, key, name, result } => secrets::apply_removed(host, server, key, name, result, tx),
+        SettingsReply::CustomProvider(reply) => custom_provider::apply(host, reply, tx),
         SettingsReply::WorktreeInspected { attempt, inspection } => {
             tx.instant();
             worktrees::dispatch(

@@ -5,6 +5,7 @@
 pub mod about;
 pub mod appearance;
 pub mod console_link;
+pub mod custom_provider;
 pub mod experimental;
 pub mod extensions;
 pub mod general;
@@ -56,6 +57,8 @@ pub struct State {
     pub secrets: secrets::State,
     /// Active drag-to-toggle paint state on Settings > Models (`opencode#67754`).
     pub models_paint: opencode_ui::model_paint::PaintTracker,
+    /// Models' Add custom provider dialog, and the providers its Edit provider can open.
+    pub custom_provider: custom_provider::State,
 
     /// Whether the OpenCode Console workspace provider list is expanded on Providers.
     pub console_expanded: bool,
@@ -112,6 +115,7 @@ impl State {
         self.project.rename.focused = false;
         self.nav_show_days.focused = false;
         self.secrets.blur();
+        self.custom_provider.blur();
     }
 }
 
@@ -158,9 +162,11 @@ pub fn show_page(host: &mut dyn SettingsHost, page: Page) {
         Page::Providers => {
             host.sync_catalogs(None);
             go_usage::load(host);
+            custom_provider::load(host);
         }
         Page::Models => {
             host.sync_catalogs(None);
+            custom_provider::load(host);
             if !host.settings().model_roles() {
                 roles::load(host);
             }

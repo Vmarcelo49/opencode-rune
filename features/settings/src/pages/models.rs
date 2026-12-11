@@ -518,7 +518,7 @@ fn build_console_provider_card<H: SettingsHost + PopupHost + 'static>(
     } else {
         trigger.on_press(move |s: &mut H, tx: &mut Tx| toggle_provider_fold(s, &fold, tx))
     };
-    let dots = provider_visibility_menu::<H>(p, anchor, provider, false, menu_open);
+    let dots = provider_visibility_menu::<H>(p, anchor, provider, false, false, menu_open);
     let header = row()
         .key("header")
         .w_full()
@@ -550,26 +550,32 @@ fn build_console_provider_card<H: SettingsHost + PopupHost + 'static>(
 }
 
 /// Provider header `⋯` menu offering bulk Enable all / Disable all models
-/// (`ProviderVisibilityMenu`, `provider-group.tsx:250-271`, `opencode#67756`).
+/// (`ProviderVisibilityMenu`, `provider-group.tsx:250-271`, `opencode#67756`), and Edit provider
+/// for a custom provider the dialog can open (Rune's own).
 fn provider_visibility_menu<H: SettingsHost + PopupHost + 'static>(
     p: &Pal,
     anchor: String,
     provider: &str,
     free: bool,
+    editable: bool,
     menu_open: bool,
 ) -> El {
     let provider_for_menu = provider.to_owned();
     let anchor_click = anchor.clone();
     crate::dots_menu_button::<H>(p, anchor, 24.0, menu_open, move |s: &mut H, tx: &mut Tx| {
-        let menu = Menu::new(t!("common.moreOptions"))
+        let mut menu = Menu::new(t!("common.moreOptions"))
             .align(Align::End)
             .gap(4.0)
             .item(Item::new("enable", t!("settings.models.enableAll")))
             .item(Item::new("disable", t!("settings.models.disableAll")));
+        if editable {
+            menu = menu.item(Item::new("edit", t!("rune.settings.customProvider.edit")));
+        }
         let pid = provider_for_menu.clone();
         popup::open(s, menu, anchor_click.clone(), tx, move |s: &mut H, picked, tx| match picked {
             Some("enable") => set_provider_visibility(s, &pid, true, free, tx),
             Some("disable") => set_provider_visibility(s, &pid, false, free, tx),
+            Some("edit") => super::custom_provider::open_edit(s, &pid, tx),
             _ => {}
         });
     })
@@ -593,10 +599,12 @@ fn group<H: SettingsHost + PopupHost + 'static>(
     let provider_id = models.first().map_or(category, |m| m.provider());
     let group_name = (!free).then(|| models.first().map(|m| m.group.as_str()));
     let rows_hash = open.then(|| models_digest(s, models));
+    let editable = !free && super::custom_provider::editable(s, provider_id);
     let version = (
         category,
         provider_id,
         free,
+        editable,
         group_name,
         open,
         searching,
@@ -607,7 +615,7 @@ fn group<H: SettingsHost + PopupHost + 'static>(
         opencode_ui::style::settled_software(),
     );
     rune::memo(key, version, || {
-        build_group(s, p, category, models, free, open, searching, anchor, menu_open)
+        build_group(s, p, category, models, free, editable, open, searching, anchor, menu_open)
     })
 }
 
@@ -618,6 +626,7 @@ fn build_group<H: SettingsHost + PopupHost + 'static>(
     category: &str,
     models: &[&Model],
     free: bool,
+    editable: bool,
     open: bool,
     searching: bool,
     anchor: String,
@@ -631,7 +640,7 @@ fn build_group<H: SettingsHost + PopupHost + 'static>(
         models.first().map_or_else(|| category.to_owned(), |m| m.group.to_string())
     };
     let trigger = section_header_trigger::<H>(p, &format!("settings-models-trigger-{category}"), category.to_owned(), widgets::provider_mark(provider_id, p.icon), name, None, open, searching);
-    let dots = provider_visibility_menu::<H>(p, anchor, provider_id, free, menu_open);
+    let dots = provider_visibility_menu::<H>(p, anchor, provider_id, free, editable, menu_open);
     let mut section = col()
         .w_full()
         .gap(12.0)
